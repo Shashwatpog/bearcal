@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/Shashwatpog/bearcal/backend/models"
 	ics "github.com/arran4/golang-ical"
@@ -68,14 +69,13 @@ func GenerateICS(courses []models.Course) *ics.Calendar {
 func mustLoadEastern() *time.Location {
 	loc, err := time.LoadLocation(ucTimezone)
 	if err != nil {
-		return time.FixedZone("EST", -5*3600)
+		panic(fmt.Sprintf("load %s: %v", ucTimezone, err))
 	}
 	return loc
 }
 
 func addEasternTimezone(cal *ics.Calendar) {
 	tz := cal.AddTimezone(ucTimezone)
-	tz.AddProperty(ics.ComponentPropertyExtended("X-LIC-LOCATION"), ucTimezone)
 
 	daylight := &ics.Daylight{}
 	daylight.AddProperty(ics.ComponentProperty(ics.PropertyTzname), "EDT")
