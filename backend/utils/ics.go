@@ -4,14 +4,23 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/Shashwatpog/bearcal/backend/models"
 	ics "github.com/arran4/golang-ical"
 )
 
+// UC course meeting times are America/New_York. Using time.Local on a UTC
+// host previously emitted naive "local" hours as Zulu, shifting classes 4h early in EDT.
+const ucTimezone = "America/New_York"
+
 func GenerateICS(courses []models.Course) *ics.Calendar {
 	cal := ics.NewCalendar()
 	cal.SetMethod(ics.MethodRequest)
+	cal.SetXWRTimezone(ucTimezone)
+	addEasternTimezone(cal)
+
+	eastern := mustLoadEastern()
 
 	for _, course := range courses {
 		startDate, endDate, err := ParseDates(course.Dates)
@@ -37,17 +46,17 @@ func GenerateICS(courses []models.Course) *ics.Calendar {
 				continue
 			}
 			firstMeetingDate := AlignStartDateWithDay(startDate, days)
-			eventStart := time.Date(firstMeetingDate.Year(), firstMeetingDate.Month(), firstMeetingDate.Day(), startTime.Hour(), startTime.Minute(), 0, 0, time.Local).UTC()
-			eventEnd := time.Date(firstMeetingDate.Year(), firstMeetingDate.Month(), firstMeetingDate.Day(), endTime.Hour(), endTime.Minute(), 0, 0, time.Local).UTC()
+			eventStart := time.Date(firstMeetingDate.Year(), firstMeetingDate.Month(), firstMeetingDate.Day(), startTime.Hour(), startTime.Minute(), 0, 0, eastern)
+			eventEnd := time.Date(firstMeetingDate.Year(), firstMeetingDate.Month(), firstMeetingDate.Day(), endTime.Hour(), endTime.Minute(), 0, 0, eastern)
 
-			until := time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 0, time.UTC).Format("20060102T150405Z")
+			until := time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 0, eastern).UTC().Format("20060102T150405Z")
 
 			event := cal.AddEvent(fmt.Sprintf("%d-%s", course.CRN, strings.ReplaceAll(block, " ", "")))
 			event.SetSummary(course.Title)
 			event.SetDescription(course.Instructor + " - " + course.Mode)
 			event.SetLocation(course.Room)
-			event.SetStartAt(eventStart)
-			event.SetDuration(eventEnd.Sub(eventStart))
+			event.AddProperty(ics.ComponentPropertyDtStart, eventStart.Format("20060102T150405"), ics.WithTZID(ucTimezone))
+			event.AddProperty(ics.ComponentPropertyDtEnd, eventEnd.Format("20060102T150405"), ics.WithTZID(ucTimezone))
 
 			rrule := "FREQ=WEEKLY;BYDAY=" + strings.Join(days, ",") + ";UNTIL=" + until
 			event.AddRrule(rrule)
@@ -55,6 +64,33 @@ func GenerateICS(courses []models.Course) *ics.Calendar {
 	}
 
 	return cal
+}
+
+func mustLoadEastern() *time.Location {
+	loc, err := time.LoadLocation(ucTimezone)
+	if err != nil {
+		panic(fmt.Sprintf("load %s: %v", ucTimezone, err))
+	}
+	return loc
+}
+
+func addEasternTimezone(cal *ics.Calendar) {
+	tz := cal.AddTimezone(ucTimezone)
+
+	daylight := &ics.Daylight{}
+	daylight.AddProperty(ics.ComponentProperty(ics.PropertyTzname), "EDT")
+	daylight.AddProperty(ics.ComponentProperty(ics.PropertyTzoffsetfrom), "-0500")
+	daylight.AddProperty(ics.ComponentProperty(ics.PropertyTzoffsetto), "-0400")
+	daylight.AddProperty(ics.ComponentPropertyDtStart, "19700308T020000")
+	daylight.AddRrule("FREQ=YEARLY;BYMONTH=3;BYDAY=2SU")
+	tz.Components = append(tz.Components, daylight)
+
+	standard := tz.AddStandard()
+	standard.AddProperty(ics.ComponentProperty(ics.PropertyTzname), "EST")
+	standard.AddProperty(ics.ComponentProperty(ics.PropertyTzoffsetfrom), "-0400")
+	standard.AddProperty(ics.ComponentProperty(ics.PropertyTzoffsetto), "-0500")
+	standard.AddProperty(ics.ComponentPropertyDtStart, "19701101T020000")
+	standard.AddRrule("FREQ=YEARLY;BYMONTH=11;BYDAY=1SU")
 }
 
 // parse meeting function cuz our db stores start date, end date and days in a single string sad spongebob
