@@ -5,6 +5,8 @@ import CourseSearch from "@/components/CourseSearch";
 import CourseCard from "@/components/CourseCard";
 import { Trash2, ChevronLeft, ChevronRight, Github, Twitter } from "lucide-react";
 import { Course } from "@/types/course";
+import { RatingsMap } from "@/types/rating";
+import { splitInstructors } from "@/lib/instructor";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -15,7 +17,35 @@ export default function HomePage() {
   const [results, setResults] = useState<Course[]>([]);
   const [selectedCourses, setSelectedCourses] = useState<Course[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const RESULTS_PER_PAGE = 6;
+  const [ratings, setRatings] = useState<RatingsMap>({});
+  const RESULTS_PER_PAGE = 8;
+
+  // batch-fetch ratings for every distinct instructor in the current results;
+  // one request per search, never per course
+  useEffect(() => {
+    const names = new Set<string>();
+    results.forEach((c) => splitInstructors(c.Instructor).forEach((n) => names.add(n)));
+
+    if (names.size === 0) {
+      setRatings({});
+      return;
+    }
+
+    const controller = new AbortController();
+    fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/instructor-ratings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ names: [...names] }),
+      signal: controller.signal,
+    })
+      .then((res) => res.json())
+      .then((data) => setRatings(data.ratings ?? {}))
+      .catch((e) => {
+        if (e.name !== "AbortError") console.error("ratings fetch error", e);
+      });
+
+    return () => controller.abort();
+  }, [results]);
 
   useEffect(() => {
     const stored = localStorage.getItem("selectedCourses");
@@ -196,12 +226,13 @@ export default function HomePage() {
           <div className="mt-8 space-y-4">
             <h2 className="text-xl font-semibold">Results:</h2>
 
-            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
               {paginatedResults.map((course) => (
                 <CourseCard
                   key={course.CRN}
                   course={course}
                   isSelected={selectedCourses.some((c) => c.CRN === course.CRN)}
+                  ratings={ratings}
                   onToggle={() =>
                     setSelectedCourses((prev) =>
                       prev.some((c) => c.CRN === course.CRN)
