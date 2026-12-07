@@ -6,6 +6,8 @@ import (
 	"os"
 
 	"github.com/Shashwatpog/bearcal/backend/db"
+	"github.com/Shashwatpog/bearcal/backend/handlers"
+	"github.com/Shashwatpog/bearcal/backend/rmp"
 	"github.com/Shashwatpog/bearcal/backend/routes"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -22,6 +24,7 @@ func main() {
 	}
 
 	db.Connect()
+	handlers.InitRatings(rmp.SelectProvider())
 
 	r := gin.Default()
 	r.Use(cors.Default())
