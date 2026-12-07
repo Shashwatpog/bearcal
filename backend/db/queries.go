@@ -1,6 +1,11 @@
 package db
 
-import "github.com/Shashwatpog/bearcal/backend/models"
+import (
+	"sort"
+	"strings"
+
+	"github.com/Shashwatpog/bearcal/backend/models"
+)
 
 func FetchTerms() ([]models.Term, error) {
 	rows, err := DB.Query("SELECT DISTINCT term from courses ORDER BY term DESC")
@@ -42,6 +47,91 @@ func FetchCoursesBySubjectAndClass(term string, subject string, classNumber stri
 		FROM courses 
 		WHERE term = $1 AND subject = $2 AND class_number = $3
 	`, term, subject, classNumber)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var courses []models.Course
+	for rows.Next() {
+		var c models.Course
+		if err := rows.Scan(
+			&c.CRN, &c.Subject, &c.ClassNumber, &c.Title, &c.Section, &c.Credits,
+			&c.Instructor, &c.Campus, &c.Time, &c.Mode, &c.Room, &c.Dept, &c.Dates,
+		); err != nil {
+			return nil, err
+		}
+		courses = append(courses, c)
+	}
+	return courses, nil
+}
+
+func FetchSubjects(term string) ([]models.Subject, error) {
+	rows, err := DB.Query("SELECT DISTINCT subject FROM courses WHERE term = $1 ORDER BY subject", term)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var subjects []models.Subject
+	for rows.Next() {
+		var s models.Subject
+		if err := rows.Scan(&s.Subject); err != nil {
+			return nil, err
+		}
+		subjects = append(subjects, s)
+	}
+	return subjects, nil
+}
+
+func FetchInstructors(term string, subject string) ([]models.Instructor, error) {
+	rows, err := DB.Query(`
+		SELECT DISTINCT instructor FROM courses
+		WHERE term = $1 AND subject = $2
+		AND instructor <> '' AND UPPER(instructor) NOT LIKE 'TBA%'
+	`, term, subject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	// team-taught courses store combined names like "Judith Dexheimer,\nJaroslaw Meller";
+	// split them so each professor appears individually in the dropdown
+	seen := map[string]bool{}
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		for _, part := range strings.Split(raw, "\n") {
+			name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(part), ","))
+			if name != "" && !strings.HasPrefix(strings.ToUpper(name), "TBA") {
+				seen[name] = true
+			}
+		}
+	}
+
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	instructors := make([]models.Instructor, 0, len(names))
+	for _, name := range names {
+		instructors = append(instructors, models.Instructor{Instructor: name})
+	}
+	return instructors, nil
+}
+
+func FetchCoursesByInstructor(term string, subject string, instructor string) ([]models.Course, error) {
+	// substring match so team-taught courses ("Dexheimer,\nMeller") show up for either professor
+	rows, err := DB.Query(`
+		SELECT crn, subject, class_number, title, section, credits, instructor, campus, time, mode, room, dept, dates
+		FROM courses
+		WHERE term = $1 AND subject = $2 AND STRPOS(LOWER(instructor), LOWER($3)) > 0
+		ORDER BY class_number, section
+	`, term, subject, instructor)
 	if err != nil {
 		return nil, err
 	}

@@ -30,7 +30,7 @@ export default function HomePage() {
     localStorage.setItem("selectedCourses", JSON.stringify(selectedCourses));
   }, [selectedCourses]);
 
-  const handleSearch = async (input: string, mode: "keyword" | "crn" | "subjectClass") => {
+  const handleSearch = async (input: string, mode: "keyword" | "crn" | "subjectClass" | "instructor") => {
     if (!term || !term.trim()) {
       setTermError("Please select a term before searching.");
       return;
@@ -47,6 +47,11 @@ export default function HomePage() {
       } else if (mode === "subjectClass") {
         const [subject, classNumber] = input.split(":");
         url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/filter?term=${term}&subject=${subject}&classNumber=${classNumber}`;
+      } else if (mode === "instructor") {
+        const idx = input.indexOf(":");
+        const subject = input.slice(0, idx);
+        const instructor = input.slice(idx + 1);
+        url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/instructor-courses?term=${term}&subject=${encodeURIComponent(subject)}&instructor=${encodeURIComponent(instructor)}`;
       }
 
       const res = await fetch(url);
@@ -140,7 +145,7 @@ export default function HomePage() {
               if (termError) setTermError("");
             }}
             error={termError} />
-          <CourseSearch onSearch={handleSearch} />
+          <CourseSearch onSearch={handleSearch} term={term} />
         </div>
 
         {selectedCourses.length > 0 && (

@@ -13,6 +13,9 @@ func SetupRoutes(r *gin.Engine) {
 		api.GET("/course", handlers.GetCourseByCRN)
 		api.GET("/filter", handlers.GetCoursesBySubjectAndClass)
 		api.GET("/search", handlers.GetCoursesBySearch)
+		api.GET("/subjects", handlers.GetSubjects)
+		api.GET("/instructors", handlers.GetInstructors)
+		api.GET("/instructor-courses", handlers.GetCoursesByInstructor)
 		api.POST("/generate", handlers.GenerateICSFile)
 	}
 }
