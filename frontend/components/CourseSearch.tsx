@@ -21,10 +21,12 @@ export default function CourseSearch({ onSearch, term }: Props) {
     const [instructor, setInstructor] = useState("");
     const [subjects, setSubjects] = useState<string[]>([]);
     const [instructors, setInstructors] = useState<string[]>([]);
+    const [classOptions, setClassOptions] = useState<{classNumber: string; title: string}[]>([]);
 
     useEffect(() => {
         setInstructorSubject("");
         setInstructor("");
+        setSubject("");
         if (!term) {
             setSubjects([]);
             return;
@@ -39,6 +41,26 @@ export default function CourseSearch({ onSearch, term }: Props) {
             })
             .catch(console.error);
     }, [term]);
+
+    useEffect(() => {
+        setClassNumber("");
+        if (!term || !subject) {
+            setClassOptions([]);
+            return;
+        }
+        fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/class-numbers?term=${encodeURIComponent(term)}&subject=${encodeURIComponent(subject)}`)
+            .then(res => res.json())
+            .then(data => {
+                const list = Array.isArray(data)
+                    ? data.map((o: any) => ({
+                        classNumber: o.classNumber ?? o.ClassNumber,
+                        title: o.title ?? o.Title,
+                    })).filter((o: {classNumber: string; title: string}) => typeof o.classNumber === "string" && o.classNumber !== "")
+                    : [];
+                setClassOptions(list);
+            })
+            .catch(console.error);
+    }, [term, subject]);
 
     useEffect(() => {
         setInstructor("");
@@ -110,20 +132,40 @@ export default function CourseSearch({ onSearch, term }: Props) {
                 <TabsContent value="subjectClass">
                     <div className="space-y-3">
                     <div className="space-y-3">
-                    <Label>Subject Name</Label>
-                    <Input
-                    placeholder="Subject (ex : CS)"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value.toUpperCase())}
-                    />
+                    <Label>Subject</Label>
+                    <Select
+                        value={subject}
+                        onValueChange={setSubject}
+                        disabled={!term}
+                    >
+                        <SelectTrigger className="w-full">
+                            <SelectValue placeholder={term ? "Choose a subject" : "Select a term first"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {subjects.map((s) => (
+                                <SelectItem key={s} value={s}>{s}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                     </div>
                     <div className="space-y-3">
-                    <Label>Class Number</Label>
-                    <Input
-                    placeholder="Class Number (ex : 2080C)"
-                    value={classNumber}
-                    onChange={(e) => setClassNumber(e.target.value)}
-                    />
+                    <Label>Class</Label>
+                    <Select
+                        value={classNumber}
+                        onValueChange={setClassNumber}
+                        disabled={!subject}
+                    >
+                        <SelectTrigger className="w-full">
+                            <SelectValue placeholder={subject ? "Choose a class" : "Select a subject first"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {classOptions.map((o) => (
+                                <SelectItem key={o.classNumber} value={o.classNumber}>
+                                    {o.classNumber} — {o.title}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                     </div>
                     </div>
                 </TabsContent>

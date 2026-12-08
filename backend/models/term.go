@@ -11,3 +11,8 @@ type Subject struct {
 type Instructor struct {
 	Instructor string
 }
+
+type ClassOption struct {
+	ClassNumber string
+	Title       string
+}

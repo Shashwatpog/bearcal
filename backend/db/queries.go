@@ -124,6 +124,33 @@ func FetchInstructors(term string, subject string) ([]models.Instructor, error) 
 	return instructors, nil
 }
 
+func FetchClassOptions(term string, subject string) ([]models.ClassOption, error) {
+	rows, err := DB.Query(`
+		SELECT DISTINCT class_number, title FROM courses
+		WHERE term = $1 AND subject = $2
+		ORDER BY class_number
+	`, term, subject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	// one row per class number; rare title variants collapse to the first seen
+	seen := map[string]bool{}
+	var options []models.ClassOption
+	for rows.Next() {
+		var o models.ClassOption
+		if err := rows.Scan(&o.ClassNumber, &o.Title); err != nil {
+			return nil, err
+		}
+		if !seen[o.ClassNumber] {
+			seen[o.ClassNumber] = true
+			options = append(options, o)
+		}
+	}
+	return options, nil
+}
+
 func FetchCoursesByInstructor(term string, subject string, instructor string) ([]models.Course, error) {
 	// substring match so team-taught courses ("Dexheimer,\nMeller") show up for either professor
 	rows, err := DB.Query(`
