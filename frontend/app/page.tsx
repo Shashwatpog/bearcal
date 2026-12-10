@@ -6,12 +6,15 @@ import ProfessorSearch from "@/components/ProfessorSearch";
 import ProfessorHeader from "@/components/ProfessorHeader";
 import CourseCard from "@/components/CourseCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trash2, ChevronLeft, ChevronRight, Github, Twitter } from "lucide-react";
+import WeeklyCalendar from "@/components/WeeklyCalendar";
+import { Trash2, ChevronLeft, ChevronRight, Github, Twitter, AlertTriangle } from "lucide-react";
 import { Course } from "@/types/course";
 import { RatingsMap } from "@/types/rating";
 import { splitInstructors } from "@/lib/instructor";
-import { useState, useEffect } from "react";
+import { conflictsFor, describeConflict, findConflicts } from "@/lib/schedule";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import Link from "next/link";
 
 export default function HomePage() {
@@ -24,6 +27,8 @@ export default function HomePage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [activeProfessor, setActiveProfessor] = useState<string | null>(null);
   const RESULTS_PER_PAGE = 8;
+
+  const conflicts = useMemo(() => findConflicts(selectedCourses), [selectedCourses]);
 
   // batch-fetch ratings for every distinct instructor in the current results;
   // one request per search, never per course
@@ -124,6 +129,26 @@ export default function HomePage() {
     }
   };
 
+  const toggleCourse = (course: Course) => {
+    const removing = selectedCourses.some((c) => c.CRN === course.CRN);
+    if (!removing) {
+      const hits = conflictsFor(course, selectedCourses);
+      if (hits.length > 0) {
+        toast.error("Schedule conflict", {
+          description:
+            hits.length === 1
+              ? describeConflict(hits[0])
+              : `${describeConflict(hits[0])} (+${hits.length - 1} more)`,
+        });
+      }
+    }
+    setSelectedCourses((prev) =>
+      removing
+        ? prev.filter((c) => c.CRN !== course.CRN)
+        : [...prev, course]
+    );
+  };
+
   const paginatedResults = results.slice(
     (currentPage - 1) * RESULTS_PER_PAGE,
     currentPage * RESULTS_PER_PAGE
@@ -207,13 +232,7 @@ export default function HomePage() {
                   course={course}
                   isSelected={selectedCourses.some((c) => c.CRN === course.CRN)}
                   ratings={ratings}
-                  onToggle={() =>
-                    setSelectedCourses((prev) =>
-                      prev.some((c) => c.CRN === course.CRN)
-                        ? prev.filter((c) => c.CRN !== course.CRN)
-                        : [...prev, course]
-                    )
-                  }
+                  onToggle={() => toggleCourse(course)}
                 />
               ))}
             </div>
@@ -255,6 +274,28 @@ export default function HomePage() {
         {selectedCourses.length > 0 && (
           <div className="mt-8 space-y-4">
             <h2 className="text-xl font-semibold">Selected Courses:</h2>
+
+            {conflicts.length > 0 && (
+              <div className="rounded-lg border border-red-500/50 bg-red-950/30 p-3 sm:p-4 space-y-1">
+                <p className="flex items-center gap-2 text-sm font-medium text-red-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  Schedule conflict{conflicts.length > 1 ? "s" : ""} detected
+                </p>
+                {conflicts.slice(0, 5).map((c, i) => (
+                  <p key={i} className="text-xs text-red-200/80 pl-6">
+                    {describeConflict(c)}
+                  </p>
+                ))}
+                {conflicts.length > 5 && (
+                  <p className="text-xs text-red-200/60 pl-6">
+                    +{conflicts.length - 5} more
+                  </p>
+                )}
+              </div>
+            )}
+
+            <WeeklyCalendar courses={selectedCourses} conflicts={conflicts} />
+
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {selectedCourses.map((c) => (
                 <div

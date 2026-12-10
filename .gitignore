@@ -11,6 +11,7 @@ yarn-error.log*
 
 # Binaries
 backend/bearcal.exe
+*.exe~
 
 # OS/System
 .DS_Store
