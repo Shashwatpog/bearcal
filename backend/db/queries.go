@@ -1,7 +1,10 @@
 package db
 
 import (
+	"fmt"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Shashwatpog/bearcal/backend/models"
@@ -84,12 +87,12 @@ func FetchSubjects(term string) ([]models.Subject, error) {
 	return subjects, nil
 }
 
-func FetchInstructors(term string, subject string) ([]models.Instructor, error) {
+func FetchInstructors(term string, subject string, classNumber string) ([]models.Instructor, error) {
 	rows, err := DB.Query(`
 		SELECT DISTINCT instructor FROM courses
-		WHERE term = $1 AND subject = $2
+		WHERE term = $1 AND ($2 = '' OR subject = $2) AND ($3 = '' OR class_number = $3)
 		AND instructor <> '' AND UPPER(instructor) NOT LIKE 'TBA%'
-	`, term, subject)
+	`, term, subject, classNumber)
 	if err != nil {
 		return nil, err
 	}
@@ -178,35 +181,105 @@ func FetchCoursesByInstructor(term string, subject string, instructor string) ([
 	return courses, nil
 }
 
-func FetchCoursesBySearch(term string, query string) ([]models.Course, error) {
-	rows, err := DB.Query(`
-		SELECT crn, subject, class_number, title, section, credits, instructor, campus, time, mode, room, dept, dates,
-		similarity(title, $2) as score
-		FROM courses
-		WHERE term = $1
-		AND title % $2
-		ORDER BY score DESC
-		LIMIT 50
-	`, term, query)
+type CourseFilter struct {
+	Query       string // raw user text: keyword or CRN
+	Subject     string
+	ClassNumber string
+	Instructor  string
+}
+
+var crnPattern = regexp.MustCompile(`^\d{4,6}$`)
+
+// buildCourseSearch assembles the unified search query dynamically so the
+// logic stays unit-testable without a database. Every filter composes (AND).
+// Returns the SQL, the args following the leading term argument, and whether
+// the SELECT list carries a trailing similarity-score column.
+func buildCourseSearch(f CourseFilter) (string, []interface{}, bool, error) {
+	args := []interface{}{}
+	where := "term = $" + nextArg(&args, nil)
+
+	hasCriteria := f.Query != "" || f.Subject != "" || f.ClassNumber != "" || f.Instructor != ""
+	if !hasCriteria {
+		return "", nil, false, fmt.Errorf("at least one search criterion is required")
+	}
+
+	isCRN := crnPattern.MatchString(strings.TrimSpace(f.Query))
+	isTitle := f.Query != "" && !isCRN
+
+	cols := "crn, subject, class_number, title, section, credits, instructor, campus, time, mode, room, dept, dates"
+	if isTitle {
+		cols += ", similarity(title, $" + nextArg(&args, f.Query) + ") as score"
+	}
+
+	if isCRN {
+		where += " AND crn = $" + nextArg(&args, mustAtoi(f.Query))
+	} else if isTitle {
+		where += " AND title % $" + nextArg(&args, f.Query)
+	}
+	if f.Subject != "" {
+		where += " AND subject = $" + nextArg(&args, f.Subject)
+	}
+	if f.ClassNumber != "" {
+		where += " AND class_number = $" + nextArg(&args, f.ClassNumber)
+	}
+	if f.Instructor != "" {
+		where += " AND STRPOS(LOWER(instructor), LOWER($" + nextArg(&args, f.Instructor) + ")) > 0"
+	}
+
+	sql := "SELECT " + cols + " FROM courses WHERE " + where
+	switch {
+	case isCRN:
+		// unique row - no ordering needed
+	case isTitle:
+		sql += " ORDER BY score DESC LIMIT 50"
+	default:
+		sql += " ORDER BY class_number, section LIMIT 300"
+	}
+	return sql, args, isTitle, nil
+}
+
+// nextArg appends v to args and returns its positional index.
+// A nil value consumes no slot (used for the leading term parameter).
+func nextArg(args *[]interface{}, v interface{}) string {
+	if v != nil {
+		*args = append(*args, v)
+	}
+	return fmt.Sprint(len(*args) + 1)
+}
+
+func mustAtoi(s string) int {
+	n, _ := strconv.Atoi(strings.TrimSpace(s))
+	return n
+}
+
+func FetchCoursesUnified(term string, f CourseFilter) ([]models.Course, error) {
+	sql, args, hasScore, err := buildCourseSearch(f)
 	if err != nil {
 		return nil, err
 	}
-
+	// term is always the leading argument
+	rows, err := DB.Query(sql, append([]interface{}{term}, args...)...)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 
 	var courses []models.Course
 	var score float64
 	for rows.Next() {
 		var c models.Course
-		if err := rows.Scan(
+		dest := []interface{}{
 			&c.CRN, &c.Subject, &c.ClassNumber, &c.Title, &c.Section, &c.Credits,
 			&c.Instructor, &c.Campus, &c.Time, &c.Mode, &c.Room, &c.Dept, &c.Dates,
-			&score,
-		); err != nil {
+		}
+		if hasScore {
+			dest = append(dest, &score)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
 		courses = append(courses, c)
 	}
-
 	return courses, nil
 }
+
