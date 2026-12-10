@@ -9,14 +9,27 @@ import (
 
 func GetCoursesBySearch(c *gin.Context) {
 	term := c.Query("term")
-	query := c.Query("query")
+	query := c.Query("q")
+	if query == "" {
+		query = c.Query("query") // legacy param name
+	}
+	filter := db.CourseFilter{
+		Query:       query,
+		Subject:     c.Query("subject"),
+		ClassNumber: c.Query("classNumber"),
+		Instructor:  c.Query("instructor"),
+	}
 
-	if term == "" || query == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "term and search query are required"})
+	if term == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "term is required"})
+		return
+	}
+	if filter.Query == "" && filter.Subject == "" && filter.ClassNumber == "" && filter.Instructor == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "at least one search criterion is required"})
 		return
 	}
 
-	courses, err := db.FetchCoursesBySearch(term, query)
+	courses, err := db.FetchCoursesUnified(term, filter)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "no matching courses found"})
 		return

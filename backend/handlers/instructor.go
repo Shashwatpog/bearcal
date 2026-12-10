@@ -45,13 +45,14 @@ func GetClassOptions(c *gin.Context) {
 func GetInstructors(c *gin.Context) {
 	term := c.Query("term")
 	subject := c.Query("subject")
+	classNumber := c.Query("classNumber")
 
-	if term == "" || subject == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "term and subject are required"})
+	if term == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "term is required"})
 		return
 	}
 
-	instructors, err := db.FetchInstructors(term, subject)
+	instructors, err := db.FetchInstructors(term, subject, classNumber)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch instructors"})
 		return
