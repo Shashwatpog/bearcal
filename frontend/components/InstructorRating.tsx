@@ -84,10 +84,10 @@ export default function InstructorRatingBlock({ name, lookup }: Props) {
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm font-semibold truncate">{name}</p>
         {rating.avgRating != null && (
-          <p className={`text-sm font-bold ${ratingColor(rating.avgRating)}`}>
+          <p className={`text-sm font-bold shrink-0 ${ratingColor(rating.avgRating)}`}>
             {rating.avgRating.toFixed(1)}
             <span className="text-xs font-normal text-muted-foreground">/5</span>
           </p>

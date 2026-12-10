@@ -23,15 +23,15 @@ export default function CourseCard({ course, isSelected, onToggle, ratings }: Pr
 
   return (
     <Card className="transition-shadow hover:shadow-lg border border-gray-700 bg-[#181818] hover:border-white text-white rounded-xl h-full">
-      <CardContent className="p-4 flex flex-col h-full">
+      <CardContent className="p-3 sm:p-4 flex flex-col h-full">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground pt-1.5">
             {course.Subject} {course.ClassNumber} · {course.Section}
           </p>
           <button
             onClick={onToggle}
             aria-label={isSelected ? "Remove course" : "Select course"}
-            className={`shrink-0 rounded-full p-1 transition active:scale-90 ${
+            className={`shrink-0 rounded-full h-9 w-9 flex items-center justify-center transition active:scale-90 ${
               isSelected
                 ? "bg-green-600 text-white hover:bg-green-700"
                 : "bg-neutral-700 text-white hover:bg-neutral-600"

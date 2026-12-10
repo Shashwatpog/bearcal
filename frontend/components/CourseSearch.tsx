@@ -104,11 +104,11 @@ export default function CourseSearch({ onSearch, term }: Props) {
                 }}
                 className="w-full"
             >
-                <TabsList className="grid grid-cols-4 w-full mb-4 bg-stone-300 rounded-md overflow-hidden">
-                <TabsTrigger className="text-black text-xs sm:text-sm" value="keyword">Course Name</TabsTrigger>
-                <TabsTrigger className="text-black text-xs sm:text-sm" value="crn">Course Number</TabsTrigger>
-                <TabsTrigger className="text-black text-xs sm:text-sm" value="subjectClass">Subject + Class</TabsTrigger>
-                <TabsTrigger className="text-black text-xs sm:text-sm" value="instructor">Instructor</TabsTrigger>
+                <TabsList className="grid grid-cols-2 sm:grid-cols-4 h-auto w-full mb-4 bg-stone-300 rounded-md overflow-hidden">
+                <TabsTrigger className="text-black text-xs sm:text-sm py-2" value="keyword">Course Name</TabsTrigger>
+                <TabsTrigger className="text-black text-xs sm:text-sm py-2" value="crn">Course Number</TabsTrigger>
+                <TabsTrigger className="text-black text-xs sm:text-sm py-2" value="subjectClass">Subject + Class</TabsTrigger>
+                <TabsTrigger className="text-black text-xs sm:text-sm py-2" value="instructor">Instructor</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="keyword">
@@ -116,7 +116,7 @@ export default function CourseSearch({ onSearch, term }: Props) {
                     placeholder="example : Introduction to Programming"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="w-full"
+                    className="w-full h-10"
                     />
                 </TabsContent>
 
@@ -125,40 +125,40 @@ export default function CourseSearch({ onSearch, term }: Props) {
                     placeholder="Enter 5-digit course number (ex: 15712)"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="w-full"
+                    className="w-full h-10"
                     />
                 </TabsContent>
 
                 <TabsContent value="subjectClass">
                     <div className="space-y-3">
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                     <Label>Subject</Label>
                     <Select
                         value={subject}
                         onValueChange={setSubject}
                         disabled={!term}
                     >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full h-10">
                             <SelectValue placeholder={term ? "Choose a subject" : "Select a term first"} />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="max-w-[calc(100vw-2.5rem)]">
                             {subjects.map((s) => (
                                 <SelectItem key={s} value={s}>{s}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
                     </div>
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                     <Label>Class</Label>
                     <Select
                         value={classNumber}
                         onValueChange={setClassNumber}
                         disabled={!subject}
                     >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full h-10">
                             <SelectValue placeholder={subject ? "Choose a class" : "Select a subject first"} />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="max-w-[calc(100vw-2.5rem)]">
                             {classOptions.map((o) => (
                                 <SelectItem key={o.classNumber} value={o.classNumber}>
                                     {o.classNumber} — {o.title}
@@ -172,34 +172,34 @@ export default function CourseSearch({ onSearch, term }: Props) {
 
                 <TabsContent value="instructor">
                     <div className="space-y-3">
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                     <Label>Subject</Label>
                     <Select
                         value={instructorSubject}
                         onValueChange={setInstructorSubject}
                         disabled={!term}
                     >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full h-10">
                             <SelectValue placeholder={term ? "Choose a subject" : "Select a term first"} />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="max-w-[calc(100vw-2.5rem)]">
                             {subjects.map((s) => (
                                 <SelectItem key={s} value={s}>{s}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
                     </div>
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                     <Label>Professor</Label>
                     <Select
                         value={instructor}
                         onValueChange={setInstructor}
                         disabled={!instructorSubject}
                     >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full h-10">
                             <SelectValue placeholder={instructorSubject ? "Choose a professor" : "Select a subject first"} />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="max-w-[calc(100vw-2.5rem)]">
                             {instructors.map((i) => (
                                 <SelectItem key={i} value={i}>{i}</SelectItem>
                             ))}
@@ -210,7 +210,7 @@ export default function CourseSearch({ onSearch, term }: Props) {
                 </TabsContent>
             </Tabs>
             <Button
-                className="w-full text-white bg-zinc-950 border-2 transition active:scale-95 duration-150 ease-in-out hover:opacity-90"
+                className="w-full h-10 text-white bg-zinc-950 border-2 transition active:scale-95 duration-150 ease-in-out hover:opacity-90"
                 onClick={handleSearchClick}
                 disabled={
                 (activeTab === "subjectClass" && (!subject.trim() || !classNumber.trim())) ||

@@ -156,10 +156,10 @@ export default function HomePage() {
       </div>
     </header>
 
-    <div className="flex flex-col items-center justify-center py-10 px-4 flex-1">
+    <div className="flex flex-col items-center justify-center py-6 sm:py-10 px-4 flex-1">
       <div className="max-w-6xl w-full mx-auto space-y-8">
         <div>
-          <h1 className="text-center text-3xl font-semibold tracking-tighter">
+          <h1 className="text-center text-2xl sm:text-3xl font-semibold tracking-tighter">
             University of Cincinnati Calendar Tool
           </h1>
           <p className="text-center text-md text-muted-foreground">
@@ -167,60 +167,16 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="w-full max-w-2xl mx-auto p-8 bg-[#0a0909] rounded-xl shadow-xl border border-[#2a2a2a] space-y-6">
-          <TermSelect 
-            selected={term} 
-            onSelect={(t) => { 
-              setTerm(t); 
+        <div className="w-full max-w-2xl mx-auto p-4 sm:p-8 bg-[#0a0909] rounded-xl shadow-xl border border-[#2a2a2a] space-y-6">
+          <TermSelect
+            selected={term}
+            onSelect={(t) => {
+              setTerm(t);
               if (termError) setTermError("");
             }}
             error={termError} />
           <CourseSearch onSearch={handleSearch} term={term} />
         </div>
-
-        {selectedCourses.length > 0 && (
-          <div className="mt-8 space-y-4">
-            <h2 className="text-xl font-semibold">Selected Courses:</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {selectedCourses.map((c) => (
-                <div
-                  key={c.CRN}
-                  className="bg-[#1e1e1e] p-4 rounded-lg shadow border border-[#2a2a2a] hover:border-white"
-                >
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="text-md font-medium">{c.Title}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        {c.Subject} {c.ClassNumber} • CRN: {c.CRN}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {c.Time} • {c.Room}
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      size="icon"
-                      className="size-8 bg-neutral-800 text-white hover:text-black"
-                      onClick={() =>
-                        setSelectedCourses((prev) =>
-                          prev.filter((course) => course.CRN !== c.CRN)
-                        )
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <button
-              onClick={handleGenerateCalendar}
-              className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition"
-            >
-              Generate Calendar
-            </button>
-          </div>
-        )}
 
         {results.length > 0 && (
           <div className="mt-8 space-y-4">
@@ -245,10 +201,11 @@ export default function HomePage() {
             </div>
 
             {totalPages > 1 && (
-              <div className="flex justify-center gap-4 mt-4">
+              <div className="flex justify-center items-center gap-4 mt-4">
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="h-10 w-10"
                   onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                   disabled={currentPage === 1}
                 >
@@ -260,6 +217,7 @@ export default function HomePage() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="h-10 w-10"
                   onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                   disabled={currentPage === totalPages}
                 >
@@ -267,6 +225,50 @@ export default function HomePage() {
                 </Button>
               </div>
             )}
+          </div>
+        )}
+
+        {selectedCourses.length > 0 && (
+          <div className="mt-8 space-y-4">
+            <h2 className="text-xl font-semibold">Selected Courses:</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {selectedCourses.map((c) => (
+                <div
+                  key={c.CRN}
+                  className="bg-[#1e1e1e] p-4 rounded-lg shadow border border-[#2a2a2a] hover:border-white"
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-md font-medium">{c.Title}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {c.Subject} {c.ClassNumber} • CRN: {c.CRN}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {c.Time} • {c.Room}
+                      </p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="size-9 shrink-0 bg-neutral-800 text-white hover:text-black"
+                      onClick={() =>
+                        setSelectedCourses((prev) =>
+                          prev.filter((course) => course.CRN !== c.CRN)
+                        )
+                      }
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={handleGenerateCalendar}
+              className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition"
+            >
+              Generate Calendar
+            </button>
           </div>
         )}
       </div>
