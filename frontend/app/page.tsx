@@ -1,8 +1,11 @@
 "use client"
 
 import TermSelect from "@/components/TermSelect";
-import CourseSearch from "@/components/CourseSearch";
+import CourseSearch, { SearchParams } from "@/components/CourseSearch";
+import ProfessorSearch from "@/components/ProfessorSearch";
+import ProfessorHeader from "@/components/ProfessorHeader";
 import CourseCard from "@/components/CourseCard";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trash2, ChevronLeft, ChevronRight, Github, Twitter } from "lucide-react";
 import { Course } from "@/types/course";
 import { RatingsMap } from "@/types/rating";
@@ -18,6 +21,8 @@ export default function HomePage() {
   const [selectedCourses, setSelectedCourses] = useState<Course[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [ratings, setRatings] = useState<RatingsMap>({});
+  const [hasSearched, setHasSearched] = useState(false);
+  const [activeProfessor, setActiveProfessor] = useState<string | null>(null);
   const RESULTS_PER_PAGE = 8;
 
   // batch-fetch ratings for every distinct instructor in the current results;
@@ -60,31 +65,22 @@ export default function HomePage() {
     localStorage.setItem("selectedCourses", JSON.stringify(selectedCourses));
   }, [selectedCourses]);
 
-  const handleSearch = async (input: string, mode: "keyword" | "crn" | "subjectClass" | "instructor") => {
+  const runSearch = async (params: SearchParams, professorName: string | null) => {
     if (!term || !term.trim()) {
       setTermError("Please select a term before searching.");
       return;
     }
     setTermError("");
-    if (!input) return;
-    //if (!term || !input) return;
+    if (!params.q && !params.subject && !params.classNumber && !params.instructor) return;
+    setActiveProfessor(professorName);
     try {
-      let url = "";
-      if (mode === "keyword") {
-        url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/search?term=${term}&query=${encodeURIComponent(input)}`;
-      } else if (mode === "crn") {
-        url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/course?term=${term}&crn=${input}`;
-      } else if (mode === "subjectClass") {
-        const [subject, classNumber] = input.split(":");
-        url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/filter?term=${term}&subject=${subject}&classNumber=${classNumber}`;
-      } else if (mode === "instructor") {
-        const idx = input.indexOf(":");
-        const subject = input.slice(0, idx);
-        const instructor = input.slice(idx + 1);
-        url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/instructor-courses?term=${term}&subject=${encodeURIComponent(subject)}&instructor=${encodeURIComponent(instructor)}`;
-      }
+      const search = new URLSearchParams({ term });
+      if (params.q) search.set("q", params.q);
+      if (params.subject) search.set("subject", params.subject);
+      if (params.classNumber) search.set("classNumber", params.classNumber);
+      if (params.instructor) search.set("instructor", params.instructor);
 
-      const res = await fetch(url);
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/search?${search}`);
       const data = await res.json();
       const filtered = Array.isArray(data)
         ? data.filter((c) => c && typeof c.CRN === "number")
@@ -93,11 +89,17 @@ export default function HomePage() {
         : [];
 
       setResults(filtered);
+      setHasSearched(true);
       setCurrentPage(1);
     } catch (e) {
       console.error("search error", e);
     }
   };
+
+  const handleSearch = (params: SearchParams) => runSearch(params, null);
+
+  const handleProfessorSelect = (name: string) =>
+    runSearch({ q: "", subject: "", classNumber: "", instructor: name }, name);
 
   const handleGenerateCalendar = async () => {
     try {
@@ -172,15 +174,31 @@ export default function HomePage() {
             selected={term}
             onSelect={(t) => {
               setTerm(t);
+              setActiveProfessor(null);
               if (termError) setTermError("");
             }}
             error={termError} />
-          <CourseSearch onSearch={handleSearch} term={term} />
+          <Tabs defaultValue="courses" className="w-full">
+            <TabsList className="grid w-full grid-cols-2 h-auto">
+              <TabsTrigger value="courses" className="py-2 text-xs sm:text-sm">Search Courses</TabsTrigger>
+              <TabsTrigger value="professors" className="py-2 text-xs sm:text-sm">Browse Professors</TabsTrigger>
+            </TabsList>
+            <TabsContent value="courses" className="pt-4">
+              <CourseSearch onSearch={handleSearch} term={term} />
+            </TabsContent>
+            <TabsContent value="professors" className="pt-4">
+              <ProfessorSearch onSelect={handleProfessorSelect} term={term} />
+            </TabsContent>
+          </Tabs>
         </div>
 
         {results.length > 0 && (
           <div className="mt-8 space-y-4">
             <h2 className="text-xl font-semibold">Results:</h2>
+
+            {activeProfessor && (
+              <ProfessorHeader name={activeProfessor} lookup={ratings[activeProfessor]} />
+            )}
 
             <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
               {paginatedResults.map((course) => (
@@ -226,6 +244,12 @@ export default function HomePage() {
               </div>
             )}
           </div>
+        )}
+
+        {hasSearched && results.length === 0 && (
+          <p className="text-center text-sm text-muted-foreground mt-8">
+            No courses found — try a different search or filter.
+          </p>
         )}
 
         {selectedCourses.length > 0 && (
